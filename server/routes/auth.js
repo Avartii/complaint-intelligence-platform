@@ -48,7 +48,7 @@ router.post('/signup', async (req, res) => {
     // Set cookie
     res.cookie('resolvex_session', token, {
       httpOnly: true,
-      secure: false, // Set to true in production with HTTPS
+      secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       maxAge: SESSION_DURATION_MS,
       path: '/'
@@ -103,7 +103,7 @@ router.post('/signin', async (req, res) => {
     // Set cookie
     res.cookie('resolvex_session', token, {
       httpOnly: true,
-      secure: false,
+      secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       maxAge: SESSION_DURATION_MS,
       path: '/'
