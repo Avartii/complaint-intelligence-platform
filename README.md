@@ -1,79 +1,70 @@
-# 🛡️ RESOLVEX — AI-Powered Civic Complaint Intelligence & Hotspot Command Platform
+# RESOLVEX: civic complaint triage platform
 
-> An intelligent, real-time civic incident platform that understands, categorizes, prioritizes, detects duplicate complaints, routes to responsible departments, and tracks geospatial problem hotspots.
+Citizens report local problems by voice or text. The app works out the department and urgency, spots likely duplicates and shows hotspots on a map for officers.
 
-![RESOLVEX Banner](https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=80)
+**Live demo:** https://complaint-intelligence-platform.vercel.app
 
----
+## Features
 
-## 🌟 Key Features
+| Area | What it does |
+|---|---|
+| Voice and text intake | Web Speech API input in English, Spanish, Hindi and French |
+| Triage | Suggests department, urgency (2 to 5), sentiment and a response deadline |
+| Duplicate detection | Groups reports that are similar in wording and close in location |
+| Hotspot map | Leaflet map of recurring problem areas |
+| Citizen tracker | Follows a ticket from received to resolved |
+| Officer dashboard | Ticket table, duplicate clusters and Recharts analytics |
+| Accounts | Citizen and officer roles, bcrypt password hashes, 7-day sessions in httpOnly cookies |
 
-* **🎙️ Multilingual Speech & Voice Intake:** Speak complaints in English, Spanish, Hindi, or French with real-time Web Speech API transcription and AI translation.
-* **🧠 Real-Time NLP Triage Engine:** Automatically determines domain department (*Water, Power, Roads, Sanitation, Safety*), urgency level (*1 to 5*), and dynamic SLA deadlines (*4h to 48h*).
-* **🧩 Semantic Vector Deduplication:** Uses cosine token similarity and geospatial proximity (<500m) to group duplicate citizen reports into a single **Master Incident Ticket**, preventing wasted crew dispatches.
-* **📍 Geospatial Problem Hotspots:** Interactive Leaflet map with CartoDB Dark/Light tiles and risk density radiuses to pinpoint recurring infrastructure failures.
-* **🚚 Live 4-Stage Citizen Tracker:** Delivery-style progress stepper (*Received → Dispatched → In Progress → Resolved*) with community upvoting.
-* **🏢 Officer Workbench & AI Response Drafter:** Drafts official citizen replies in *Formal*, *Empathetic*, or *Field Technical* tones with 1-click clipboard copy.
-* **📊 SLA Velocity & Department Analytics:** Recharts time-series inflow charts, category pie distributions, and department performance leaderboards.
-* **🔐 Role-Based Authentication:** Citizen and Officer roles with 1-click test demo personas (*Resident, Water Lead, Power Staff, Safety Commander*).
-* **🌓 Seamless Dark / Light Mode:** Fully adaptive UI and map themes.
+## How it works
 
----
+```mermaid
+flowchart LR
+    A[Voice or text report] --> B[Triage engine<br/>in the browser]
+    B --> C[Department, urgency, deadline]
+    B --> D{Similar open ticket?}
+    D -->|Yes| E[Suggest a merge]
+    D -->|No| F[New ticket]
+    G[React app] -->|/api| H[Express API]
+    H --> I[(Neon PostgreSQL<br/>users and sessions)]
+    H --> J[Nodemailer]
+```
 
-## 🏗️ Tech Stack
+### Triage engine
 
-* **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, Recharts, Leaflet, Canvas Confetti
-* **Backend:** Node.js, Express.js, Nodemailer, Cookie-Parser, CORS
-* **Database:** Neon Serverless PostgreSQL
-* **Deployment:** Vercel (Frontend & SPA Rewrites)
+`src/services/aiEngine.ts` is rule-based and explainable. It does not call an LLM.
 
----
+- **Department:** keyword scoring, where multi-word matches count three times as much
+- **Text similarity** = 0.65 × word Jaccard + 0.35 × word-pair Jaccard
+- **Location similarity:** haversine distance, scored 1.0 under 250 m, 0.7 under 750 m, 0.3 under 2 km and 0 beyond that
+- **Duplicate score** = 0.7 × text + 0.3 × location. Above 0.65 the report is flagged as a likely duplicate.
 
-## 🚀 Quick Start (Local Setup)
+## Tech stack
 
-### 1. Clone the repository
+React 19, TypeScript, Vite, Tailwind CSS 4, Leaflet, Recharts, Node.js, Express 5, Neon PostgreSQL, Nodemailer, Vercel.
+
+## Run it locally
+
 ```bash
-git clone <YOUR_GITHUB_REPO_URL>
+git clone https://github.com/Avartii/complaint-intelligence-platform.git
 cd complaint-intelligence-platform
-```
-
-### 2. Install dependencies
-```bash
 npm install
+cp .env.example .env        # then fill in the values
+node server/setup-db.js     # creates the tables
+npm run dev:full            # site on :5173, API on :3001
 ```
 
-### 3. Setup Environment Variables
-Create a `.env` file in the root directory:
-```env
-DATABASE_URL=postgresql://neondb_owner:your_neon_db_url@host/neondb?sslmode=require
-ADMIN_PANEL_PASSWORD=resolvex_admin_2024
-PORT=3001
-```
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | Neon PostgreSQL connection string |
+| `ADMIN_PANEL_PASSWORD` | Unlocks the admin API. There is no default, so the API stays locked without it |
+| `PORT` | API port, 3001 by default |
 
-### 4. Initialize Database Tables
-```bash
-node server/setup-db.js
-```
+## Deployment
 
-### 5. Run the Fullstack App
-```bash
-npm run dev:full
-```
-* **Frontend:** `http://localhost:5173`
-* **Backend API:** `http://localhost:3001`
+`vercel.json` deploys the front end only. The Express API needs its own Node host, with `NODE_ENV=production` so that session cookies are HTTPS-only.
 
----
+## Limits
 
-## 🌐 Deploy to Vercel
-
-1. Push this repository to GitHub.
-2. Go to [vercel.com](https://vercel.com) and click **"Add New Project"**.
-3. Import your GitHub repository.
-4. Set the Build Command to `npm run build` and Output Directory to `dist`.
-5. Add your Environment Variables (`DATABASE_URL`, `ADMIN_PANEL_PASSWORD`).
-6. Click **Deploy**! 🚀
-
----
-
-## 📄 License
-MIT License. Built for smart cities and modern civic infrastructure.
+- Triage uses English keywords, so other languages are matched less reliably.
+- Complaints start from sample data. The database stores users and sessions only.

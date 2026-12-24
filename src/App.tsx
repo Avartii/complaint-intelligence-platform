@@ -1,9 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Navbar, NavTab, AppMode } from './components/layout/Navbar';
 import { OverviewKPIs } from './components/dashboard/OverviewKPIs';
-import { HotspotMap } from './components/dashboard/HotspotMap';
 import { DuplicateClusterView } from './components/dashboard/DuplicateClusterView';
-import { DepartmentAnalytics } from './components/dashboard/DepartmentAnalytics';
 import { ComplaintTable } from './components/dashboard/ComplaintTable';
 import { TicketDetailModal } from './components/dashboard/TicketDetailModal';
 import { ComplaintForm } from './components/citizen/ComplaintForm';
@@ -21,6 +19,15 @@ import { Complaint, TicketStatus, DepartmentId, UserProfile } from './types';
 import { analyzeComplaintNLP, calculateSLADeadline } from './services/aiEngine';
 import { getMe, signOut as apiSignOut } from './services/authApi';
 import { Sparkles, HelpCircle, ShieldCheck, LogIn, UserPlus, KeyRound } from 'lucide-react';
+
+// Leaflet and Recharts are large, so load them only when an officer opens these tabs
+const HotspotMap = lazy(() =>
+  import('./components/dashboard/HotspotMap').then((m) => ({ default: m.HotspotMap }))
+);
+const DepartmentAnalytics = lazy(() =>
+  import('./components/dashboard/DepartmentAnalytics').then((m) => ({ default: m.DepartmentAnalytics }))
+);
+const tabFallback = <p className="p-6 text-sm text-zinc-500">Loading…</p>;
 
 export function App() {
   // Mode is auto-derived from user role — no manual toggle
@@ -580,12 +587,14 @@ export function App() {
 
         {/* Admin Mode: Hotspots */}
         {mode === 'admin' && currentTab === 'hotspots' && (
+          <Suspense fallback={tabFallback}>
           <HotspotMap
             complaints={complaints}
             hotspots={hotspots}
             onSelectComplaint={handleSelectComplaint}
             theme={theme}
           />
+          </Suspense>
         )}
 
         {/* Admin Mode: Duplicates */}
@@ -599,11 +608,13 @@ export function App() {
 
         {/* Admin Mode: Analytics */}
         {mode === 'admin' && currentTab === 'analytics' && (
+          <Suspense fallback={tabFallback}>
           <DepartmentAnalytics
             complaints={complaints}
             departments={departments}
             theme={theme}
           />
+          </Suspense>
         )}
 
       </main>

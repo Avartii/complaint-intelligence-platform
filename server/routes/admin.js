@@ -1,3 +1,4 @@
+import { timingSafeEqual, createHash } from 'node:crypto';
 import { Router } from 'express';
 import sql from '../db.js';
 import { hashPassword } from '../utils/hash.js';
@@ -7,14 +8,20 @@ dotenv.config();
 
 const router = Router();
 
-const ADMIN_PASSWORD = process.env.ADMIN_PANEL_PASSWORD || 'resolvex_admin_2024';
+// There is no default on purpose: without this variable the admin API stays locked.
+const ADMIN_PASSWORD = process.env.ADMIN_PANEL_PASSWORD;
+
+const digest = (value) => createHash('sha256').update(String(value)).digest();
 
 /**
  * Middleware: verify admin panel password from header
  */
 function requireAdminPassword(req, res, next) {
+  if (!ADMIN_PASSWORD) {
+    return res.status(503).json({ error: 'Admin panel is not configured. Set ADMIN_PANEL_PASSWORD.' });
+  }
   const provided = req.headers['x-admin-password'];
-  if (!provided || provided !== ADMIN_PASSWORD) {
+  if (!provided || !timingSafeEqual(digest(provided), digest(ADMIN_PASSWORD))) {
     return res.status(403).json({ error: 'Invalid admin panel password.' });
   }
   next();
